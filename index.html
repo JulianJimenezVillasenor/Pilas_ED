@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Visualizador Interactivo de Pila (Stack) - LIFO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="LogoUT.png">
+<style>
+  :root{
+    --bg:#f6f8fb;
+    --card:#ffffff;
+    --primary:#4f46e5;
+    --primary-600:#4338ca;
+    --accent:#06b6d4;
+    --danger:#ef4444;
+    --success:#16a34a;
+    --muted:#6b7280;
+    --radius:12px;
+    --shadow: 0 12px 30px rgba(15,23,42,0.06);
+  }
+  *{box-sizing:border-box}
+  body{font-family:'Poppins',sans-serif;margin:0;background:var(--bg);color:#0f172a;-webkit-font-smoothing:antialiased}
+  header{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;padding:36px 18px;text-align:center;border-bottom-left-radius:36px;border-bottom-right-radius:36px}
+  header h1{margin:0;font-size:1.9rem}
+  header p{margin-top:8px;opacity:.95;font-weight:500}
+
+  main.container{max-width:1150px;margin:22px auto;padding:0 16px;display:grid;grid-template-columns:1fr 420px;gap:22px}
+  @media(max-width:1000px){ main.container{grid-template-columns:1fr; } }
+
+  .card{background:var(--card);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+  .teoria{max-width:1150px;margin:18px auto;padding:18px;border-radius:14px;background:var(--card);box-shadow:var(--shadow)}
+  .teoria h2{color:var(--primary);margin:0 0 8px}
+  .grid-concepts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+  .concept{padding:12px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff);border-left:6px solid var(--primary);box-shadow:0 6px 18px rgba(15,23,42,.04)}
+  .concept.error{border-left-color:var(--danger)}
+
+  .concept {
+        text-align: center;
+            background-color: #f9f9f9; 
+            padding: 12px;
+            border-left: 6px solid #2ecc71; /* Color para operaciones */
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s ease-out, box-shadow 0.3s ease-out, background-color 0.3s ease;
+        }
+
+    .concept:hover {
+            transform: translateY(-5px); 
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
+            background-color: #e8f4fd; 
+            cursor: default;
+        }
+
+          h2 { 
+            font-family: 'Montserrat', sans-serif;
+            color: #3498db; 
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 10px;
+            margin-top: 0;
+            margin-bottom: 30px;
+            font-size: 2em;
+            text-align: center;
+        }
+
+
+  /* Visualizador */
+  .visual{display:flex;flex-direction:column;gap:12px}
+  .visual h2{margin:0;text-align:center;color:var(--primary)}
+  .pila-area{display:flex;justify-content:center;align-items:flex-end;position:relative;min-height:220px}
+  .pila{width:320px;min-height:160px;border-radius:12px;background:#eef2ff;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;overflow:hidden;box-shadow:inset 0 6px 18px rgba(79,70,229,0.06)}
+  @media(max-width:560px){ .pila{width:200px;min-height:120px} }
+
+  .base{width:100%;background:var(--primary-600);color:white;padding:10px;border-top-left-radius:8px;border-top-right-radius:8px;font-weight:700;text-align:center;font-size:0.95rem}
+  .elemento{width:86%;padding:12px 10px;margin-bottom:8px;background:var(--primary);color:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;position:relative;font-weight:700;box-shadow:0 10px 22px rgba(79,70,229,0.12);transition:transform .35s ease,opacity .3s ease}
+  .elemento .index-badge{position:absolute;left:-36px;top:50%;transform:translateY(-50%);background:#fff;padding:6px 8px;border-radius:8px;font-weight:700;border:2px solid rgba(0,0,0,.06);color:var(--muted);box-shadow:0 6px 16px rgba(0,0,0,.06);font-size:0.85rem}
+  .elemento.tope{background:var(--accent);color:#023047;box-shadow:0 14px 34px rgba(6,182,212,0.20);border:2px solid #f1c40f}
+  .elemento.entrando{transform:translateY(-120px) rotate(-8deg) scale(.9);opacity:0}
+  .elemento.saliendo{transform:translateY(-280px) rotate(6deg) scale(.92);opacity:0;background:var(--danger)}
+  .elemento.peek-resaltado{animation:peek-lift .5s ease-in-out}
+  @keyframes peek-lift{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-14px) scale(1.02)}}
+
+  /* entry bounce animation */
+  @keyframes reboteEntrada{
+    0%{transform:translateY(-160px) rotate(-10deg) scale(.75);opacity:0}
+    60%{transform:translateY(12px) rotate(6deg) scale(1.02);opacity:1}
+    100%{transform:translateY(0) rotate(0) scale(1);opacity:1}
+  }
+  .elemento.entrando{animation:reboteEntrada .45s cubic-bezier(.22,.9,.36,1) forwards}
+
+  /* Flecha & linea */
+  #flecha-tope{position:absolute;left:-85px;top:50%;transform:translateY(-50%);opacity:0;transition:top .28s ease,opacity .28s,left .28s;display:flex;align-items:center;gap:10px;z-index:50;font-weight:800}
+  #flecha-tope .arrow-text{background:#fff;padding:8px 10px;border-radius:8px;border:2px solid var(--danger);box-shadow:0 8px 20px rgba(0,0,0,.14)}
+  #flecha-tope .arrow-icon{font-size:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.28))}
+  #flecha-tope.visible{opacity:1;left:-95px}
+  #flecha-tope.vibrar{animation:vibrarFlecha .35s ease-in-out 2}
+  #flecha-tope.ocultar{opacity:0!important;transform:translate(-24px,-50%)}
+  @keyframes vibrarFlecha{0%{transform:translateY(-50%) translateX(0)}25%{transform:translateY(-50%) translateX(-3px)}50%{transform:translateY(-50%) translateX(3px)}75%{transform:translateY(-50%) translateX(-3px)}100%{transform:translateY(-50%) translateX(0)}}
+
+  #tope-linea{position:absolute;left:-36px;width:6px;height:0;background:var(--danger);border-radius:4px;transition:height .28s ease;z-index:40}
+
+  /* estado y mensajes */
+  #estado-pila{padding:12px;border-radius:10px;border:1px solid rgba(15,23,42,0.04);background:linear-gradient(180deg,#fff,#fbfdff);display:flex;flex-direction:column;gap:8px}
+  #estado-pila p{margin:0;color:var(--muted)}
+  #estado-pila span{font-weight:800;color:var(--primary)}
+  #elemento-extraido-display{margin-top:8px;padding:10px;border-radius:8px;background:linear-gradient(90deg,#fff7f7,#fff3f2);color:var(--danger);font-weight:700;min-height:36px;opacity:0;transition:opacity .28s}
+  #elemento-extraido-display.visible{opacity:1}
+  .error-box{display:none;margin-top:10px;padding:12px;border-radius:10px;background:linear-gradient(90deg,#fff7f7,#fff3f2);color:var(--danger);font-weight:700}
+  .error-box.visible{display:block}
+
+  /* controles */
+  .controls h2{margin:0;text-align:center;color:var(--primary)}
+  .control-row{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+  input[type="text"],input[type="number"]{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(15,23,42,.06);background:#fbfdff}
+  button{padding:10px 14px;border-radius:10px;border:none;background:var(--primary);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 8px 18px rgba(79,70,229,.12);transition:transform .12s,background .12s}
+  button:hover{transform:translateY(-2px);background:var(--primary-600)}
+  button.secondary{background:#fff;color:var(--primary);border:1px solid rgba(15,23,42,.06)}
+  button.danger{background:var(--danger)}
+  button:disabled{opacity:.6;cursor:not-allowed;transform:none}
+
+  /* log */
+  #log{margin-top:10px;padding:12px;border-radius:10px;background:#fff;max-height:260px;overflow:auto;border:1px solid rgba(15,23,42,.03)}
+  #log ul{list-style:none;padding:0;margin:0}
+  #log li{padding:8px 10px;margin-bottom:8px;border-radius:8px;background:linear-gradient(90deg,#f8fafc,#fff);border-left:4px solid var(--primary);color:var(--muted)}
+  #log li.error{border-left-color:var(--danger);background:linear-gradient(90deg,#fff7f7,#fff)}
+  #log li.success{border-left-color:var(--success);background:linear-gradient(90deg,#f1fff6,#fff)}
+
+  /* stepper controls */
+  .stepper{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+  footer{margin-top:18px;text-align:center;color:var(--muted);padding:12px}
+
+  /* mobile tweaks */
+  @media(max-width:560px){
+    header{padding:22px}
+    header h1{font-size:1.25rem}
+    .control-row{flex-direction:column;align-items:stretch}
+    .control-row > *{width:100%}
+    .elemento .index-badge{left:-30px;padding:5px 7px;font-size:0.78rem}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Pilas 📚 (LIFO)</h1>
+    <p>Un modelo interactivo para comprender la estructura de datos Último en Entrar, Primero en Salir.</p>
+  </header>
+
+  <div class="teoria card" style="max-width:1150px;margin:18px auto;padding:16px">
+    <h2>Conceptos Fundamentales:</h2>
+    <div class="concept"><strong>Pila</strong><div style="color:var(--muted)"><p>Una Pila es una estructura de datos lineal que sigue el principio LIFO (Last-In, First-Out - Último en Entrar, Primero en Salir). Esto significa que el único elemento accesible y operable es siempre el que está en la parte superior, llamado TOPE.</p>
+    <p>Imagínela como una pila de platos: solo puede agregar un plato en la cima (LIFO) y solo puede retirar el plato de la cima.</p></div></div>
+    <div class="grid-concepts">
+      <div class="concept"><strong>➕ PUSH</strong><div style="color:var(--muted)">Añade un elemento al tope. Si la pila está llena se produce Overflow.</div></div>
+      <div class="concept"><strong>➖ POP</strong><div style="color:var(--muted)">Elimina y devuelve el tope. Si está vacía se produce Underflow.</div></div>
+      <div class="concept"><strong>👁️ PEEK (Tope)</strong><div style="color:var(--muted)">Consulta el tope sin eliminarlo.</div></div>
+      <div class="concept error"><strong>⚠️ Overflow (Desbordamiento)</strong><div style="color:var(--muted)">Error que ocurre cuando se intenta realizar una operación PUSH en una pila que ya ha alcanzado su capacidad máxima.</div></div>
+      <div class="concept error"><strong>⚠️ Underflow (Subdesbordamiento)</strong><div style="color:var(--muted)">Error que ocurre cuando se intenta realizar una operación POP o PEEK en una pila que se encuentra completamente vacía.</div></div>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- Visualizador -->
+    <section class="card visual">
+      <h2>Visualización Dinámica</h2>
+
+      <div class="pila-area">
+        <div id="tope-linea"></div>
+        <div id="flecha-tope"><div class="arrow-text">TOPE</div><div class="arrow-icon">⬅️</div></div>
+        <div id="pila" class="pila" aria-live="polite">
+          <div class="base">BASE DE LA PILA</div>
+        </div>
+      </div>
+
+      <div id="estado-pila" class="card" style="margin-top:6px">
+        <p>Capacidad actual: <span id="count">0</span> / <span id="max">5</span></p>
+        <p>Tope visible: <span id="topValue">N/A</span></p>
+        <div id="elemento-extraido-display"></div>
+      </div>
+
+      <div id="mensajes" class="error-box" style="margin-top:10px"></div>
+    </section>
+
+    <!-- Controles -->
+    <aside class="card controls">
+      <h2>Controles</h2>
+
+      <div class="control-row">
+        <label style="min-width:120px;color:var(--muted);font-weight:700">Capacidad (1-10)</label>
+        <input id="inputMax" type="number" min="1" max="10" value="5" />
+        <button id="btnSet" class="secondary">Definir</button>
+      </div>
+
+      <div class="control-row">
+        <input id="inputVal" type="text" placeholder="Valor a apilar (max 20 chars)" maxlength="20" />
+        <button id="btnPush">➕ PUSH</button>
+      </div>
+
+      <div class="control-row">
+        <button id="btnPop">➖ POP</button>
+        <button id="btnPeek">👁️ PEEK</button>
+        <button id="btnClear" class="danger">🗑 Limpiar</button>
+      </div>
+
+      <div class="control-row" style="justify-content:space-between;align-items:center;margin-top:6px">
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="muteBtn" class="secondary">🔈 Silenciar</button>
+          <button id="replayBtn" class="secondary">🔁 Replay</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <label style="font-weight:700;color:var(--muted)">Modo Paso a Paso</label>
+          <input id="stepMode" type="checkbox" />
+        </div>
+      </div>
+
+      <div class="control-row stepper" style="margin-top:10px">
+        <button id="stepStart" class="secondary" disabled>Iniciar</button>
+        <button id="stepPrev" disabled>Anterior</button>
+        <button id="stepNext" disabled>Siguiente</button>
+        <button id="stepReset" disabled>Reiniciar</button>
+      </div>
+
+      <div id="log" style="margin-top:12px">
+        <h3 style="margin:0 0 8px;color:var(--primary);font-size:1rem">Registro</h3>
+        <ul id="logList"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+        <p>&copy; 2025 Objeto Multimedia Interactivo. Estructuras de Datos. Todos los derechos reservados.
+        </p>
+        <p>por: Julian Jimenez Villaseñor DSM-42</p>
+  </footer>
+
+  <!-- Sonidos: CDN públicos (preload) -->
+  <audio id="sndPush" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg" preload="auto"></audio>
+  <audio id="sndPop" src="https://actions.google.com/sounds/v1/cartoon/pop.ogg" preload="auto"></audio>
+  <audio id="sndPeek" src="https://actions.google.com/sounds/v1/cartoon/slide_whistle_to_drum_hit.ogg" preload="auto"></audio>
+
+<script>
+
+/* Estado */
+let CAP = 5;
+const CAP_MAX = 10;
+let stack = [];             // estado real
+let isAnimating = false;
+let operations = [];        // historial de operaciones para paso a paso / replay
+let stepSim = null;         // simulador para modo paso a paso
+let muted = false;
+
+/* Elementos DOM */
+const pila = document.getElementById('pila');
+const inputVal = document.getElementById('inputVal');
+const inputMax = document.getElementById('inputMax');
+const btnSet = document.getElementById('btnSet');
+const btnPush = document.getElementById('btnPush');
+const btnPop = document.getElementById('btnPop');
+const btnPeek = document.getElementById('btnPeek');
+const btnClear = document.getElementById('btnClear');
+const logList = document.getElementById('logList');
+const countEl = document.getElementById('count');
+const maxEl = document.getElementById('max');
+const topValue = document.getElementById('topValue');
+const mensajes = document.getElementById('mensajes');
+const elementoExtraido = document.getElementById('elemento-extraido-display');
+const flecha = document.getElementById('flecha-tope');
+const linea = document.getElementById('tope-linea');
+const btnMute = document.getElementById('muteBtn');
+const replayBtn = document.getElementById('replayBtn');
+
+const sndPush = document.getElementById('sndPush');
+const sndPop = document.getElementById('sndPop');
+const sndPeek = document.getElementById('sndPeek');
+
+const stepModeCheckbox = document.getElementById('stepMode');
+const stepStart = document.getElementById('stepStart');
+const stepPrev = document.getElementById('stepPrev');
+const stepNext = document.getElementById('stepNext');
+const stepReset = document.getElementById('stepReset');
+
+/* Duraciones */
+const DUR = 420;
+
+/* ---------- Helpers ---------- */
+function playSound(audio){
+  if(muted) return;
+  if(!audio) return;
+  // play but ignore errors (mobile autoplay)
+  audio.currentTime = 0;
+  audio.play().catch(()=>{});
+}
+
+function log(msg, type='info'){
+  const li = document.createElement('li');
+  li.textContent = msg;
+  if(type==='error') li.classList.add('error');
+  if(type==='success') li.classList.add('success');
+  logList.insertBefore(li, logList.firstChild);
+  while(logList.children.length>40) logList.removeChild(logList.lastChild);
+}
+
+function showMessage(text, isError=true){
+  mensajes.textContent = text;
+  mensajes.classList.add('visible');
+  if(isError) mensajes.style.color = 'var(--danger)';
+  else mensajes.style.color = 'var(--success)';
+  setTimeout(()=>{ mensajes.classList.remove('visible'); mensajes.textContent = ''; }, 2800);
+}
+
+/* Insertar elemento visual con índice lateral */
+function createVisualItem(value, idxFromBottom){
+  const el = document.createElement('div');
+  el.className = 'elemento';
+  el.textContent = value;
+
+  // index badge (0 = bottom)
+  const badge = document.createElement('div');
+  badge.className = 'index-badge';
+  badge.textContent = idxFromBottom;
+  el.appendChild(badge);
+
+  return el;
+}
+
+/* Recalcula y dibuja pila completa (usado en redibujos y step mode) */
+function redrawStack(fromSnapshot=null){
+  // if fromSnapshot provided, use it; else use real stack
+  const arr = Array.isArray(fromSnapshot) ? fromSnapshot : stack.slice();
+  pila.innerHTML = ''; // clear
+  const base = document.createElement('div');
+  base.className = 'base';
+  base.textContent = 'BASE DE LA PILA';
+  // insert reversed so top appears at top visually
+  arr.slice().reverse().forEach((v, i) => {
+    const idx = arr.length - 1 - i; // bottom index 0..n-1
+    const el = createVisualItem(v, idx);
+    el.style.opacity = '1';
+    pila.appendChild(el);
+  });
+  pila.appendChild(base);
+
+  // Update count and top
+  countEl.textContent = arr.length;
+  maxEl.textContent = CAP;
+  topValue.textContent = arr.length ? `➡️ ${arr[arr.length-1]} (TOPE)` : 'N/A';
+
+  // mark top visually and position arrow
+  setTimeout(() => alignArrowToTop(), 30);
+}
+
+/* Encuentra el último elemento visual (tope) y alinea la flecha + linea */
+function alignArrowToTop(){
+  const firstEl = pila.querySelector('.elemento'); // first element child is visual top because we reversed
+  if(!firstEl){
+    flecha.classList.remove('visible');
+    linea.style.height = '0px';
+    return;
+  }
+  // mark tope class
+  pila.querySelectorAll('.elemento').forEach(e => e.classList.remove('tope'));
+  firstEl.classList.add('tope');
+
+  // compute positions relative to pila container
+  const rectEl = firstEl.getBoundingClientRect();
+  const rectPila = pila.getBoundingClientRect();
+  const centerY = (rectEl.top - rectPila.top) + (rectEl.height/2);
+
+  // position arrow and show
+  flecha.style.top = `${centerY}px`;
+  flecha.classList.remove('ocultar');
+  flecha.classList.add('visible');
+
+  // set line height (from arrow to element center). We'll animate height
+  linea.style.height = `${rectEl.height}px`;
+}
+
+/* Oculta la flecha con suavidad (usado en pops vacíos etc.) */
+function hideArrowSmooth(){
+  flecha.classList.add('ocultar');
+  setTimeout(()=>{ flecha.classList.remove('visible'); flecha.classList.remove('vibrar'); }, 320);
+  linea.style.height = '0px';
+}
+
+/* Ajusta la pile container height acorde a CAP (mejora apariencia) */
+function adjustPilaHeight(){
+  // base + CAP * approx height
+  const sample = document.createElement('div');
+  sample.className = 'elemento';
+  sample.style.visibility = 'hidden';
+  sample.textContent = 'M';
+  pila.appendChild(sample);
+  const h = sample.offsetHeight || 56;
+  sample.remove();
+  pila.style.minHeight = `${Math.max(140, (CAP * (h + 8))+80)}px`;
+}
+
+/* ---------- Operaciones ---------- */
+
+function pushOp(value, record=true){
+  if(isAnimating) return;
+  if(!value || !value.toString().trim()){ showMessage('Introduce un valor válido.', true); return; }
+  if(stack.length >= CAP){
+    const msg = `🛑 Overflow: capacidad ${CAP} alcanzada.`;
+    showMessage(msg, true);
+    log(msg, 'error');
+    playSound(sndPop);
+    return;
+  }
+  // create visual element inserted before base (note we append then reorder in redraw)
+  // push logical
+  stack.push(value);
+  if(record) operations.push({type:'push', value, time:Date.now()});
+  // small animation: insert element at top visually with .entrando
+  const ref = pila.querySelector('.base');
+  const idxFromBottom = stack.length - 1;
+  const el = createVisualItem(value, idxFromBottom);
+  el.classList.add('entrando');
+  // insert at top (before base)
+  pila.insertBefore(el, ref);
+  adjustPilaHeight();
+  // play sound
+  playSound(sndPush);
+  isAnimating = true;
+  // after animation, remove class and mildly scale for pop effect
+  setTimeout(()=> {
+    el.classList.remove('entrando');
+    // small landing scale
+    el.style.transition = 'transform .28s ease';
+    el.style.transform = 'scale(1.02)';
+    setTimeout(()=>{ el.style.transform=''; el.style.transition='';}, 260);
+    redrawStack(); // redraw to ensure indices and top set correctly
+    log(`➕ PUSH: "${value}"`, 'success');
+    isAnimating = false;
+    // if step mode active, disable live UI
+    if(stepModeCheckbox.checked) updateStepControls();
+  }, DUR + 60);
+}
+
+function popOp(record=true){
+  if(isAnimating) return;
+  if(stack.length === 0){
+    const msg = '⛔ Underflow: la pila está vacía.';
+    showMessage(msg, true);
+    log(msg, 'error');
+    playSound(sndPop);
+    return;
+  }
+  // pop logical
+  const val = stack.pop();
+  if(record) operations.push({type:'pop', value:val, time:Date.now()});
+  // visual: animate the top element (first .elemento)
+  const topEl = pila.querySelector('.elemento');
+  if(!topEl){
+    // fallback
+    redrawStack();
+    return;
+  }
+  topEl.classList.add('saliendo');
+  topEl.classList.remove('tope');
+  elementRemovedShow(val);
+  playSound(sndPop);
+  isAnimating = true;
+  setTimeout(()=>{
+    // remove it and redraw
+    topEl.remove();
+    redrawStack();
+    log(`➖ POP: "${val}"`, 'success');
+    isAnimating = false;
+    if(stepModeCheckbox.checked) updateStepControls();
+  }, DUR);
+}
+
+function peekOp(){
+  if(stack.length === 0){
+    const msg = '⛔ Underflow: la pila está vacía.';
+    showMessage(msg, true);
+    log(msg, 'error');
+    playSound(sndPeek);
+    return;
+  }
+  const top = stack[stack.length-1];
+  // visual highlight and vibrate arrow
+  const topEl = pila.querySelector('.elemento');
+  if(topEl){
+    topEl.classList.add('peek-resaltado');
+    // position arrow
+    alignArrowToTop();
+    flecha.classList.add('vibrar');
+    playSound(sndPeek);
+    setTimeout(()=>{ topEl.classList.remove('peek-resaltado'); flecha.classList.remove('vibrar'); }, 1200);
+  }
+  showMessage(`Tope: "${top}"`, false);
+  log(`👁️ PEEK: "${top}"`, 'info');
+}
+
+/* small UI to show extracted element after pop */
+function elementRemovedShow(val){
+  elementoExtraido.textContent = `Extraído (POP): ${val}`;
+  elementoExtraido.classList.add('visible');
+  setTimeout(()=>{ elementoExtraido.classList.remove('visible'); elementoExtraido.textContent=''; }, 1600);
+}
+
+/* clear stack (animated) */
+function clearOp(){
+  if(stack.length === 0){ log('La pila ya está vacía.','info'); showMessage('La pila ya está vacía.', false); return; }
+  // animate each element exiting
+  const els = Array.from(pila.querySelectorAll('.elemento'));
+  if(els.length === 0){ stack = []; redrawStack(); return; }
+  isAnimating = true;
+  els.forEach((el,i)=>{
+    setTimeout(()=> el.classList.add('saliendo'), i * 60);
+  });
+  setTimeout(()=> {
+    stack = [];
+    redrawStack();
+    log('🧹 Pila limpiada.', 'success');
+    isAnimating = false;
+    showMessage('Pila limpiada.', false);
+  }, els.length * 60 + DUR);
+}
+
+/* ---------- Step-by-step (replay) simulator ---------- */
+
+function prepareStepSimulation(){
+  // snapshot operations array
+  stepSim = {
+    ops: operations.slice(),
+    index: -1, // -1 means initial state (empty)
+    state: [] // current simulated stack
+  };
+  // disable real controls while stepping
+  updateStepControls();
+}
+
+function stepResetSim(){
+  if(!stepSim) return;
+  stepSim.index = -1;
+  stepSim.state = [];
+  redrawStack(stepSim.state);
+  updateStepControls();
+}
+
+function stepNextOp(){
+  if(!stepSim) return;
+  const nextIdx = stepSim.index + 1;
+  if(nextIdx >= stepSim.ops.length) return;
+  const op = stepSim.ops[nextIdx];
+  if(op.type === 'push'){ stepSim.state.push(op.value); }
+  else if(op.type === 'pop'){ if(stepSim.state.length) stepSim.state.pop(); }
+  stepSim.index = nextIdx;
+  redrawStack(stepSim.state);
+  updateStepControls();
+}
+
+function stepPrevOp(){
+  if(!stepSim) return;
+  if(stepSim.index < 0) return;
+  // rebuild from scratch up to index-1
+  const newState = [];
+  for(let i=0;i<stepSim.index;i++){
+    const op = stepSim.ops[i];
+    if(op.type==='push') newState.push(op.value);
+    else if(op.type==='pop') { if(newState.length) newState.pop(); }
+  }
+  stepSim.index--;
+  stepSim.state = newState;
+  redrawStack(stepSim.state);
+  updateStepControls();
+}
+
+function updateStepControls(){
+  const enabled = stepModeCheckbox.checked;
+  stepStart.disabled = !enabled || operations.length === 0;
+  if(!enabled){ stepPrev.disabled = stepNext.disabled = stepReset.disabled = true; return; }
+  if(!stepSim){ stepPrev.disabled = stepNext.disabled = stepReset.disabled = true; return; }
+  stepPrev.disabled = stepSim.index < 0;
+  stepNext.disabled = stepSim.index >= stepSim.ops.length - 1;
+  stepReset.disabled = stepSim.index === -1;
+}
+
+/* ---------- Event bindings ---------- */
+
+btnPush.addEventListener('click', ()=> {
+  if(stepModeCheckbox.checked){ showMessage('Desactiva Modo Paso a Paso para operar en vivo.', true); return; }
+  pushOp(inputVal.value.trim());
+  inputVal.value = '';
+});
+
+btnPop.addEventListener('click', ()=> {
+  if(stepModeCheckbox.checked){ showMessage('Desactiva Modo Paso a Paso para operar en vivo.', true); return; }
+  popOp();
+});
+
+btnPeek.addEventListener('click', ()=> {
+  if(stepModeCheckbox.checked){ showMessage('Desactiva Modo Paso a Paso para operar en vivo.', true); return; }
+  peekOp();
+});
+
+btnClear.addEventListener('click', ()=> {
+  if(stepModeCheckbox.checked){ showMessage('Desactiva Modo Paso a Paso para operar en vivo.', true); return; }
+  clearOp();
+});
+
+btnSet.addEventListener('click', ()=> {
+  const val = parseInt(inputMax.value);
+  if(isNaN(val) || val < 1 || val > CAP_MAX){ showMessage(`Capacidad inválida (1..${CAP_MAX}).`, true); inputMax.value = CAP; return; }
+  if(stack.length > 0){ showMessage('Limpia la pila antes de cambiar la capacidad.', true); inputMax.value = CAP; return; }
+  CAP = val;
+  maxEl.textContent = CAP;
+  adjustPilaHeight();
+  log(`Capacidad definida a ${CAP}`, 'info');
+});
+
+btnMute.addEventListener('click', ()=>{
+  muted = !muted;
+  btnMute.textContent = muted ? '🔇 Silenciado' : '🔈 Silenciar';
+});
+
+replayBtn.addEventListener('click', ()=>{
+  // replay recorded operations visually on a temporary simulation
+  if(operations.length === 0){ showMessage('No hay operaciones registradas.', true); return; }
+  // build empty simulated stack and step through operations with timeout
+  const sim = [];
+  redrawStack([]);
+  let i = 0;
+  const replayInterval = 700;
+  const intervalId = setInterval(()=>{
+    if(i >= operations.length){ clearInterval(intervalId); showMessage('Replay terminado.', false); redrawStack(stack); return; }
+    const op = operations[i];
+    if(op.type === 'push'){
+      sim.push(op.value);
+      redrawStack(sim);
+      playSound(sndPush);
+    } else if(op.type === 'pop'){
+      if(sim.length) sim.pop();
+      redrawStack(sim);
+      playSound(sndPop);
+    }
+    i++;
+  }, replayInterval);
+});
+
+stepModeCheckbox.addEventListener('change', ()=>{
+  if(stepModeCheckbox.checked){
+    if(operations.length === 0){ showMessage('No hay operaciones registradas para paso a paso.', true); stepModeCheckbox.checked = false; return; }
+    prepareStepSimulation();
+  } else {
+    // disable step simulation
+    stepSim = null;
+    redrawStack();
+    updateStepControls();
+  }
+});
+
+stepStart.addEventListener('click', ()=>{
+  if(!stepSim) prepareStepSimulation();
+  stepResetSim();
+  stepNextOp();
+});
+
+stepNext.addEventListener('click', ()=> stepNextOp());
+stepPrev.addEventListener('click', ()=> stepPrevOp());
+stepReset.addEventListener('click', ()=> stepResetSim());
+
+/* ---------- keyboard shortcuts (optional UX) ---------- */
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'p' && !stepModeCheckbox.checked) { btnPush.click(); }
+  if(e.key === 'o' && !stepModeCheckbox.checked) { btnPop.click(); }
+  if(e.key === 'k' && !stepModeCheckbox.checked) { btnPeek.click(); }
+});
+
+/* ---------- Initialization ---------- */
+function init(){
+  CAP = parseInt(inputMax.value) || 5;
+  maxEl.textContent = CAP;
+  countEl.textContent = 0;
+  redrawStack();
+  adjustPilaHeight();
+
+  // touch/click: attempt to unlock sounds on mobile by a quick play/pause
+  function unlockAudio(){
+    [sndPush,sndPop,sndPeek].forEach(a=> { a.play().then(()=>a.pause()).catch(()=>{}); a.currentTime = 0;});
+    window.removeEventListener('touchstart', unlockAudio);
+    window.removeEventListener('click', unlockAudio);
+  }
+  window.addEventListener('touchstart', unlockAudio, {passive:true});
+  window.addEventListener('click', unlockAudio, {passive:true});
+}
+
+init();
+
+/* Expose functions for debugging in console if needed */
+window._stack = stack;
+window._ops = operations;
+
+</script>
+</body>
+</html>
